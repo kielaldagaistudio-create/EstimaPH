@@ -1,0 +1,213 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'clientName', 'location', 'region',
+          'projectType', 'floorAreaSqm', 'ocmPercent', 'profitPercent',
+          'contingencyPercent', 'includeVat', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'clientName', 'location', 'region',
+          'projectType', 'floorAreaSqm', 'ocmPercent', 'profitPercent',
+          'contingencyPercent', 'includeVat', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.clientName is string && data.clientName.size() <= 120
+        && data.location is string && data.location.size() <= 120
+        && data.region is string && data.region.size() <= 40
+        && data.region in ['NCR', 'CALABARZON', 'Central Luzon', 'Central Visayas', 'Davao Region', 'Other Provincial']
+        && data.projectType is string && data.projectType.size() <= 40
+        && data.projectType in ['Residential Bungalow', 'Two-Storey Residence', 'Commercial Fit-Out', 'Warehouse / Industrial', 'Site Works & Perimeter']
+        && (data.floorAreaSqm is int || data.floorAreaSqm is float) && data.floorAreaSqm >= 0 && data.floorAreaSqm <= 1000000
+        && (data.ocmPercent is int || data.ocmPercent is float) && data.ocmPercent >= 0 && data.ocmPercent <= 50
+        && (data.profitPercent is int || data.profitPercent is float) && data.profitPercent >= 0 && data.profitPercent <= 50
+        && (data.contingencyPercent is int || data.contingencyPercent is float) && data.contingencyPercent >= 0 && data.contingencyPercent <= 50
+        && data.includeVat is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoqItem(data, projectId) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'division', 'itemCode', 'description',
+          'unit', 'quantity', 'materialUnitCost', 'laborUnitCost', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'division', 'itemCode', 'description',
+          'unit', 'quantity', 'materialUnitCost', 'laborUnitCost', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && data.division is string && data.division.size() <= 16
+        && data.division in ['Div 01', 'Div 02', 'Div 03', 'Div 04', 'Div 05', 'Div 06']
+        && data.itemCode is string && data.itemCode.size() >= 1 && data.itemCode.size() <= 32
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 10000000
+        && (data.materialUnitCost is int || data.materialUnitCost is float) && data.materialUnitCost >= 0 && data.materialUnitCost <= 100000000
+        && (data.laborUnitCost is int || data.laborUnitCost is float) && data.laborUnitCost >= 0 && data.laborUnitCost <= 100000000
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPriceBookEntry(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'category', 'name', 'unit',
+          'materialPrice', 'laborPrice', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'category', 'name', 'unit',
+          'materialPrice', 'laborPrice', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 32
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && (data.materialPrice is int || data.materialPrice is float) && data.materialPrice >= 0 && data.materialPrice <= 100000000
+        && (data.laborPrice is int || data.laborPrice is float) && data.laborPrice >= 0 && data.laborPrice <= 100000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isProjectOwner(projectId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/projects/$(projectId))
+        && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Collection: /projects/{projectId} ---
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && isOwner(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'clientName', 'location', 'region', 'projectType', 'floorAreaSqm', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'ocmPercent', 'profitPercent', 'contingencyPercent', 'includeVat', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'clientName', 'location', 'region', 'projectType', 'floorAreaSqm',
+            'ocmPercent', 'profitPercent', 'contingencyPercent', 'includeVat', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(projectId) && isOwner(existing().ownerId);
+
+      // --- Subcollection: /projects/{projectId}/items/{itemId} ---
+      match /items/{itemId} {
+        allow get: if isValidId(projectId) && isValidId(itemId) && isProjectOwner(projectId);
+        allow list: if isVerifiedUser()
+          && isValidId(projectId)
+          && existing().ownerId == request.auth.uid
+          && existing().projectId == projectId;
+
+        allow create: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(itemId)
+          && isValidBoqItem(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isProjectOwner(projectId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(projectId)
+          && isValidId(itemId)
+          && isValidBoqItem(incoming(), projectId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'division', 'itemCode', 'description', 'unit', 'quantity',
+            'materialUnitCost', 'laborUnitCost', 'notes', 'updatedAt'
+          ])
+          && isProjectOwner(projectId);
+
+        allow delete: if isValidId(projectId) && isValidId(itemId) && isProjectOwner(projectId);
+      }
+    }
+
+    // --- Subcollection: /users/{userId}/priceBook/{priceId} ---
+    match /users/{userId}/priceBook/{priceId} {
+      allow get: if isValidId(userId) && isValidId(priceId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == userId;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(priceId)
+        && isOwner(userId)
+        && isValidPriceBookEntry(incoming(), userId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidId(priceId)
+        && isOwner(userId)
+        && isValidPriceBookEntry(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'category', 'name', 'unit', 'materialPrice', 'laborPrice', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isValidId(priceId) && isOwner(userId);
+    }
+  }
+}

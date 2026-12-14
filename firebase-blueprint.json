@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Construction Project Estimate",
+      "description": "A Philippine construction cost estimate project header with location, floor area, and indirect cost parameters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the engineer or estimator who owns this project.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Project title (e.g., Two-Storey Residence - Quezon City).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Client or project owner name.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "description": "City, municipality, or barangay location.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "region": {
+          "type": "string",
+          "description": "Philippine region for labor and material indexing.",
+          "enum": [
+            "NCR",
+            "CALABARZON",
+            "Central Luzon",
+            "Central Visayas",
+            "Davao Region",
+            "Other Provincial"
+          ]
+        },
+        "projectType": {
+          "type": "string",
+          "description": "Standard Philippine construction typology.",
+          "enum": [
+            "Residential Bungalow",
+            "Two-Storey Residence",
+            "Commercial Fit-Out",
+            "Warehouse / Industrial",
+            "Site Works & Perimeter"
+          ]
+        },
+        "floorAreaSqm": {
+          "type": "number",
+          "description": "Total gross floor area in square meters."
+        },
+        "ocmPercent": {
+          "type": "number",
+          "description": "Overhead, Contingencies & Miscellaneous percentage."
+        },
+        "profitPercent": {
+          "type": "number",
+          "description": "Contractor's profit percentage."
+        },
+        "contingencyPercent": {
+          "type": "number",
+          "description": "Design/price escalation contingency percentage."
+        },
+        "includeVat": {
+          "type": "boolean",
+          "description": "Whether 12% Philippine VAT is included in the contract total."
+        },
+        "vatPercent": {
+          "type": "number",
+          "description": "Philippine VAT percentage (typically 0 or 12)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "clientName",
+        "location",
+        "region",
+        "projectType",
+        "floorAreaSqm",
+        "ocmPercent",
+        "profitPercent",
+        "contingencyPercent",
+        "includeVat",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BoqItem": {
+      "title": "Bill of Quantities Line Item",
+      "description": "A single BOQ work item organized under Philippine construction divisions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the owning estimator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Parent project document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "division": {
+          "type": "string",
+          "description": "Philippine construction work division.",
+          "enum": [
+            "General",
+            "Structural",
+            "Architectural",
+            "Plumbing",
+            "Electrical",
+            "Mechanical"
+          ]
+        },
+        "itemCode": {
+          "type": "string",
+          "description": "DPWH / MasterFormat item reference code.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "description": {
+          "type": "string",
+          "description": "Work item or material specification description.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "unit": {
+          "type": "string",
+          "description": "Philippine market unit of measurement (bags, cu.m, pcs, lengths, sq.m, kgs, lot).",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Estimated quantity."
+        },
+        "materialUnitCost": {
+          "type": "number",
+          "description": "Material unit cost in PHP."
+        },
+        "laborUnitCost": {
+          "type": "number",
+          "description": "Labor unit cost in PHP."
+        },
+        "equipmentUnitCost": {
+          "type": "number",
+          "description": "Equipment unit cost in PHP."
+        },
+        "included": {
+          "type": "boolean",
+          "description": "Whether this BOQ item is checked/included in totals."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Take-off assumptions or remarks.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "projectId",
+        "division",
+        "itemCode",
+        "description",
+        "unit",
+        "quantity",
+        "materialUnitCost",
+        "laborUnitCost",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PriceBookEntry": {
+      "title": "Unit Price Book Entry",
+      "description": "Custom or overridden Philippine material and labor unit price entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the estimator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Material or labor item code.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "description": "Material category (Cement & Aggregates, Masonry, Rebars, Formworks, Finishes, MEPF, Labor).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "name": {
+          "type": "string",
+          "description": "Item specification.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit of measure.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "materialPrice": {
+          "type": "number",
+          "description": "Unit material rate in PHP."
+        },
+        "laborPrice": {
+          "type": "number",
+          "description": "Unit labor rate in PHP."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "category",
+        "name",
+        "unit",
+        "materialPrice",
+        "laborPrice",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/Project"
+      },
+      "description": "Construction estimate projects owned by individual estimators."
+    },
+    "/projects/{projectId}/items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/BoqItem"
+      },
+      "description": "BOQ line items belonging to a specific construction estimate project."
+    },
+    "/users/{userId}/priceBook/{priceId}": {
+      "schema": {
+        "$ref": "#/entities/PriceBookEntry"
+      },
+      "description": "Estimator-specific Philippine unit price overrides and custom items."
+    }
+  }
+}

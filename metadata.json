@@ -1,0 +1,6 @@
+{
+  "name": "EstimaPH",
+  "description": "Philippine Construction Cost Estimator & Bill of Quantities (BOQ) Workspace following DPWH & Max Fajardo estimating standards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
